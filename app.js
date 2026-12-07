@@ -24,10 +24,16 @@ const dbProcessos = appProcessos.database();
 let usuarioLogado = null;
 let roleLogado = null;
 const diasNomes = {1:'Segunda', 2:'Terça', 3:'Quarta', 4:'Quinta', 5:'Sexta'};
+const mesesNomes = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 // Variáveis para a tela de contribuintes
 let listaContribuintesGlobal = [];
 let ordemNomeAscendente = true;
+
+// Variáveis para o calendário de bloqueio de datas no modal de serviço
+let datasBloqueadasModal = {};
+let calBloqAno = new Date().getFullYear();
+let calBloqMes = new Date().getMonth();
 
 // ==========================================
 // 2. NAVEGAÇÃO E MODAIS
@@ -114,7 +120,13 @@ async function buscarHorariosLivres(servicoId, dataStr, selectId) {
 
     try {
         const snapServico = await dbAgenda.ref('servicos/' + servicoId).once('value');
-        const config = snapServico.val().config || { dias: {}, horarios: {} };
+        const config = (snapServico.val() && snapServico.val().config) ? snapServico.val().config : { dias: {}, horarios: {}, datasBloqueadas: {} };
+        const datasBloqueadas = config.datasBloqueadas || {};
+
+        if (datasBloqueadas[dataStr]) {
+            select.innerHTML = "<option value=''>Data indisponível (bloqueada)</option>";
+            return;
+        }
 
         const snapAgend = await dbAgenda.ref('agendamentos').orderByChild('data').equalTo(dataStr).once('value');
         const ocupados = [];
@@ -151,8 +163,9 @@ async function gerarGridDatasDisponiveis(servicoId, gridContainerId, inputDataId
     container.innerHTML = "Carregando datas disponíveis...";
 
     const snapServico = await dbAgenda.ref('servicos/' + servicoId).once('value');
-    const servConfig = snapServico.val().config || { dias: {}, horarios: {} };
+    const servConfig = (snapServico.val() && snapServico.val().config) ? snapServico.val().config : { dias: {}, horarios: {}, datasBloqueadas: {} };
     const diasPermitidos = servConfig.dias || {};
+    const datasBloqueadas = servConfig.datasBloqueadas || {};
     const horariosAtivos = Object.keys(servConfig.horarios || {}).filter(h => servConfig.horarios[h]);
     const totalHorariosServico = horariosAtivos.length;
 
@@ -182,17 +195,19 @@ async function gerarGridDatasDisponiveis(servicoId, gridContainerId, inputDataId
         const diaSemanaNome = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][d.getDay()];
 
         const ehFimDeSemana = (diaSemana === "0" || diaSemana === "6");
+        const estaBloqueado = !!datasBloqueadas[dataISO];
         const atendeNoDia = !ehFimDeSemana && !!diasPermitidos[diaSemana];
         const ocupados = contagemPorData[dataISO] || 0;
         const estaLotado = totalHorariosServico > 0 && ocupados >= totalHorariosServico;
 
-        const desabilitado = !atendeNoDia || estaLotado || totalHorariosServico === 0;
+        const desabilitado = estaBloqueado || !atendeNoDia || estaLotado || totalHorariosServico === 0;
         let motivo = "";
-        if (!atendeNoDia) motivo = "Sem atendimento";
+        if (estaBloqueado) motivo = "Indisponível";
+        else if (!atendeNoDia) motivo = "Sem atendimento";
         else if (estaLotado) motivo = "Lotado";
 
         buttonsHTML += `
-            <button type="button" class="date-btn date-btn-${gridContainerId}"
+            <button type="button" class="date-btn date-btn-${gridContainerId}${estaBloqueado ? ' date-btn-bloqueado' : ''}"
                 data-date="${dataISO}"
                 ${desabilitado ? 'disabled title="' + motivo + '"' : `onclick="selecionarDataGrid('${dataISO}', '${gridContainerId}', '${inputDataId}', '${selectHorarioId}', '${servicoId}')"`}>
                 <strong>${diaSemanaNome}</strong>
@@ -1016,6 +1031,11 @@ async function salvarAgendamentoNas() {
 
     if(!servico || !data || !horario) return alert("Preencha todos os campos obrigatórios (Serviço, Data e Horário)!");
 
+    const snapBloq = await dbAgenda.ref(`servicos/${servico}/config/datasBloqueadas/${data}`).once('value');
+    if (snapBloq.exists() && snapBloq.val() === true) {
+        return alert("Esta data está bloqueada para agendamentos neste serviço!");
+    }
+
     const id = Date.now().toString();
     await dbAgenda.ref('agendamentos/' + id).set({
         id,
@@ -1204,7 +1224,7 @@ async function abrirModalServico(id, nome) {
     document.getElementById('modal-editar-servico').classList.remove('hidden');
 
     const snap = await dbAgenda.ref(`servicos/${id}/config`).once('value');
-    const conf = snap.exists() ? snap.val() : { dias: {}, horarios: {} };
+    const conf = snap.exists() ? snap.val() : { dias: {}, horarios: {}, datasBloqueadas: {} };
 
     let diasHTML = "";
     for (let i = 1; i <= 5; i++) {
@@ -1221,14 +1241,238 @@ async function abrirModalServico(id, nome) {
         }
     }
     document.getElementById('modal-horarios-container').innerHTML = horasHTML;
+
+    // Inicializa o calendário de datas bloqueadas
+    datasBloqueadasModal = {};
+    if (conf.datasBloqueadas) {
+        Object.keys(conf.datasBloqueadas).forEach(dataISO => {
+            if (conf.datasBloqueadas[dataISO]) {
+                datasBloqueadasModal[dataISO] = true;
+            }
+        });
+    }
+
+    const hoje = new Date();
+    calBloqAno = hoje.getFullYear();
+    calBloqMes = hoje.getMonth();
+    document.getElementById('bloq-periodo-inicio').value = '';
+    document.getElementById('bloq-periodo-fim').value = '';
+
+    atualizarSelectsMesAnoBloqueio();
+    renderCalendarioBloqueio();
+    renderResumoDatasBloqueadas();
+}
+
+function atualizarSelectsMesAnoBloqueio() {
+    const selectMes = document.getElementById('cal-bloq-mes');
+    const selectAno = document.getElementById('cal-bloq-ano');
+
+    selectMes.innerHTML = mesesNomes.map((nome, idx) =>
+        `<option value="${idx}" ${idx === calBloqMes ? 'selected' : ''}>${nome}</option>`
+    ).join('');
+
+    const anoAtual = new Date().getFullYear();
+    const anosDatas = Object.keys(datasBloqueadasModal).map(d => parseInt(d.split('-')[0], 10)).filter(n => !isNaN(n));
+    const anoMin = Math.min(anoAtual - 1, calBloqAno, ...(anosDatas.length ? anosDatas : [anoAtual]));
+    const anoMax = Math.max(anoAtual + 5, calBloqAno, ...(anosDatas.length ? anosDatas : [anoAtual]));
+
+    let anosHTML = "";
+    for (let a = anoMin; a <= anoMax; a++) {
+        anosHTML += `<option value="${a}" ${a === calBloqAno ? 'selected' : ''}>${a}</option>`;
+    }
+    selectAno.innerHTML = anosHTML;
+}
+
+function mudarMesCalendarioBloqueio(delta) {
+    calBloqMes += delta;
+    if (calBloqMes < 0) {
+        calBloqMes = 11;
+        calBloqAno--;
+    } else if (calBloqMes > 11) {
+        calBloqMes = 0;
+        calBloqAno++;
+    }
+    atualizarSelectsMesAnoBloqueio();
+    renderCalendarioBloqueio();
+}
+
+function selecionarMesAnoCalendarioBloqueio() {
+    calBloqMes = parseInt(document.getElementById('cal-bloq-mes').value, 10);
+    calBloqAno = parseInt(document.getElementById('cal-bloq-ano').value, 10);
+    renderCalendarioBloqueio();
+}
+
+function renderCalendarioBloqueio() {
+    const grid = document.getElementById('cal-bloq-grid');
+    const primeiroDiaSemana = new Date(calBloqAno, calBloqMes, 1).getDay();
+    const totalDiasMes = new Date(calBloqAno, calBloqMes + 1, 0).getDate();
+    const hojeISO = obterDataHojeString();
+
+    let html = "";
+    for (let i = 0; i < primeiroDiaSemana; i++) {
+        html += `<div class="cal-bloq-vazio"></div>`;
+    }
+
+    for (let dia = 1; dia <= totalDiasMes; dia++) {
+        const mm = String(calBloqMes + 1).padStart(2, '0');
+        const dd = String(dia).padStart(2, '0');
+        const dataISO = `${calBloqAno}-${mm}-${dd}`;
+        const bloqueado = !!datasBloqueadasModal[dataISO];
+        const ehHoje = dataISO === hojeISO;
+
+        html += `
+            <button type="button"
+                class="cal-bloq-dia${bloqueado ? ' bloqueado' : ''}${ehHoje ? ' hoje' : ''}"
+                title="${dd}/${mm}/${calBloqAno} - ${bloqueado ? 'Bloqueado (clique para liberar)' : 'Disponível (clique para bloquear)'}"
+                onclick="alternarDataBloqueada('${dataISO}')">
+                ${dia}
+            </button>
+        `;
+    }
+
+    grid.innerHTML = html;
+}
+
+function alternarDataBloqueada(dataISO) {
+    if (datasBloqueadasModal[dataISO]) {
+        delete datasBloqueadasModal[dataISO];
+    } else {
+        datasBloqueadasModal[dataISO] = true;
+    }
+    renderCalendarioBloqueio();
+    renderResumoDatasBloqueadas();
+}
+
+function bloquearPeriodoDatas() {
+    const inicioStr = document.getElementById('bloq-periodo-inicio').value;
+    const fimStr = document.getElementById('bloq-periodo-fim').value;
+
+    if (!inicioStr || !fimStr) {
+        return alert("Selecione a data inicial e a data final do período.");
+    }
+    if (inicioStr > fimStr) {
+        return alert("A data inicial não pode ser maior que a data final.");
+    }
+
+    const [anoIni, mesIni, diaIni] = inicioStr.split('-').map(Number);
+    const [anoFim, mesFim, diaFim] = fimStr.split('-').map(Number);
+    const atual = new Date(anoIni, mesIni - 1, diaIni);
+    const fim = new Date(anoFim, mesFim - 1, diaFim);
+
+    const diffDias = Math.round((fim - atual) / 86400000);
+    if (diffDias > 366) {
+        return alert("Selecione um período de no máximo 1 ano por vez.");
+    }
+
+    while (atual <= fim) {
+        const yyyy = atual.getFullYear();
+        const mm = String(atual.getMonth() + 1).padStart(2, '0');
+        const dd = String(atual.getDate()).padStart(2, '0');
+        datasBloqueadasModal[`${yyyy}-${mm}-${dd}`] = true;
+        atual.setDate(atual.getDate() + 1);
+    }
+
+    calBloqAno = anoIni;
+    calBloqMes = mesIni - 1;
+    atualizarSelectsMesAnoBloqueio();
+    renderCalendarioBloqueio();
+    renderResumoDatasBloqueadas();
+}
+
+function desbloquearPeriodoDatas() {
+    const inicioStr = document.getElementById('bloq-periodo-inicio').value;
+    const fimStr = document.getElementById('bloq-periodo-fim').value;
+
+    if (!inicioStr || !fimStr) {
+        return alert("Selecione a data inicial e a data final do período.");
+    }
+    if (inicioStr > fimStr) {
+        return alert("A data inicial não pode ser maior que a data final.");
+    }
+
+    const [anoIni, mesIni, diaIni] = inicioStr.split('-').map(Number);
+    const [anoFim, mesFim, diaFim] = fimStr.split('-').map(Number);
+    const atual = new Date(anoIni, mesIni - 1, diaIni);
+    const fim = new Date(anoFim, mesFim - 1, diaFim);
+
+    const diffDias = Math.round((fim - atual) / 86400000);
+    if (diffDias > 366) {
+        return alert("Selecione um período de no máximo 1 ano por vez.");
+    }
+
+    while (atual <= fim) {
+        const yyyy = atual.getFullYear();
+        const mm = String(atual.getMonth() + 1).padStart(2, '0');
+        const dd = String(atual.getDate()).padStart(2, '0');
+        delete datasBloqueadasModal[`${yyyy}-${mm}-${dd}`];
+        atual.setDate(atual.getDate() + 1);
+    }
+
+    calBloqAno = anoIni;
+    calBloqMes = mesIni - 1;
+    atualizarSelectsMesAnoBloqueio();
+    renderCalendarioBloqueio();
+    renderResumoDatasBloqueadas();
+}
+
+function removerDataBloqueada(dataISO) {
+    delete datasBloqueadasModal[dataISO];
+    renderCalendarioBloqueio();
+    renderResumoDatasBloqueadas();
+}
+
+function irParaDataBloqueada(dataISO) {
+    const [ano, mes] = dataISO.split('-').map(Number);
+    calBloqAno = ano;
+    calBloqMes = mes - 1;
+    atualizarSelectsMesAnoBloqueio();
+    renderCalendarioBloqueio();
+}
+
+function limparDatasBloqueadas() {
+    if (Object.keys(datasBloqueadasModal).length === 0) return;
+    if (confirm("Deseja remover todas as datas bloqueadas deste serviço?")) {
+        datasBloqueadasModal = {};
+        renderCalendarioBloqueio();
+        renderResumoDatasBloqueadas();
+    }
+}
+
+function renderResumoDatasBloqueadas() {
+    const datasOrdenadas = Object.keys(datasBloqueadasModal).filter(d => datasBloqueadasModal[d]).sort();
+    const contador = document.getElementById('bloq-contador');
+    const lista = document.getElementById('bloq-lista-tags');
+
+    contador.innerText = `${datasOrdenadas.length} data(s) bloqueada(s)`;
+
+    if (datasOrdenadas.length === 0) {
+        lista.innerHTML = `<span style="font-size:12px; color:#718096;">Nenhuma data bloqueada. Clique nos dias do calendário ou use o período acima.</span>`;
+        return;
+    }
+
+    lista.innerHTML = datasOrdenadas.map(dataISO => {
+        const dataPtBr = dataISO.split('-').reverse().join('/');
+        return `
+            <span class="bloq-tag">
+                <span class="bloq-tag-data" title="Ir para o mês no calendário" onclick="irParaDataBloqueada('${dataISO}')">${dataPtBr}</span>
+                <button type="button" class="bloq-tag-remove" title="Remover bloqueio" onclick="removerDataBloqueada('${dataISO}')">&times;</button>
+            </span>
+        `;
+    }).join('');
 }
 
 async function salvarConfigServico() {
     const id = document.getElementById('modal-servico-id').value;
-    const config = { dias: {}, horarios: {} };
+    const config = { dias: {}, horarios: {}, datasBloqueadas: {} };
 
     document.querySelectorAll('.chk-dia').forEach(chk => { config.dias[chk.value] = chk.checked; });
     document.querySelectorAll('.chk-hora').forEach(chk => { config.horarios[chk.value] = chk.checked; });
+
+    Object.keys(datasBloqueadasModal).forEach(dataISO => {
+        if (datasBloqueadasModal[dataISO]) {
+            config.datasBloqueadas[dataISO] = true;
+        }
+    });
 
     await dbAgenda.ref(`servicos/${id}/config`).set(config);
     alert("Configurações salvas!");

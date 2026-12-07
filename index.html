@@ -134,7 +134,7 @@
     </div>
 
     <div id="modal-editar-servico" class="modal hidden">
-        <div class="modal-content">
+        <div class="modal-content modal-editar-servico-content">
             <span class="close-btn" onclick="fecharModal('modal-editar-servico')">&times;</span>
             <h3 id="modal-servico-titulo">Editar Serviço</h3>
             <input type="hidden" id="modal-servico-id">
@@ -142,6 +142,49 @@
             <div id="modal-dias-container" class="checkbox-group"></div>
             <h4>Horários Disponíveis (12h às 16h40)</h4>
             <div id="modal-horarios-container" class="checkbox-grid"></div>
+
+            <h4>Datas Bloqueadas (Indisponíveis para Agendamento)</h4>
+            <div id="modal-bloqueios-container" class="bloqueios-calendario-box">
+                <div class="bloqueios-periodo-bar">
+                    <div class="bloqueios-periodo-campos">
+                        <div>
+                            <label for="bloq-periodo-inicio">De:</label>
+                            <input type="date" id="bloq-periodo-inicio">
+                        </div>
+                        <div>
+                            <label for="bloq-periodo-fim">Até:</label>
+                            <input type="date" id="bloq-periodo-fim">
+                        </div>
+                    </div>
+                    <div class="bloqueios-periodo-acoes">
+                        <button type="button" class="btn-bloq-add" onclick="bloquearPeriodoDatas()">Bloquear Período</button>
+                        <button type="button" class="btn-bloq-rem" onclick="desbloquearPeriodoDatas()">Desbloquear Período</button>
+                    </div>
+                </div>
+
+                <div class="cal-bloq-header">
+                    <button type="button" class="cal-bloq-nav" onclick="mudarMesCalendarioBloqueio(-1)" title="Mês anterior">&#9664;</button>
+                    <div class="cal-bloq-titulo-wrap">
+                        <select id="cal-bloq-mes" onchange="selecionarMesAnoCalendarioBloqueio()"></select>
+                        <select id="cal-bloq-ano" onchange="selecionarMesAnoCalendarioBloqueio()"></select>
+                    </div>
+                    <button type="button" class="cal-bloq-nav" onclick="mudarMesCalendarioBloqueio(1)" title="Próximo mês">&#9654;</button>
+                </div>
+
+                <div class="cal-bloq-weekdays">
+                    <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+                </div>
+                <div id="cal-bloq-grid" class="cal-bloq-grid"></div>
+
+                <div class="bloq-resumo-box">
+                    <div class="bloq-resumo-header">
+                        <span id="bloq-contador">0 data(s) bloqueada(s)</span>
+                        <button type="button" class="btn-limpar-bloqueios" onclick="limparDatasBloqueadas()">Limpar todas</button>
+                    </div>
+                    <div id="bloq-lista-tags" class="bloq-lista-tags"></div>
+                </div>
+            </div>
+
             <button style="margin-top: 20px; width: 100%;" onclick="salvarConfigServico()">Salvar Configurações</button>
         </div>
     </div>

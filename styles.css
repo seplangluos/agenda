@@ -258,6 +258,12 @@ th { background-color: #f8f9fa; }
     cursor: not-allowed;
     opacity: 0.6;
 }
+.date-btn.date-btn-bloqueado:disabled {
+    background: #fff5f5;
+    color: #c53030;
+    border-color: #feb2b2;
+    opacity: 0.85;
+}
 
 /* Modais */
 .modal {
@@ -283,6 +289,10 @@ th { background-color: #f8f9fa; }
     box-shadow: 0 4px 15px rgba(0,0,0,0.2);
 }
 
+.modal-editar-servico-content {
+    max-width: 560px;
+}
+
 .close-btn {
     position: absolute; 
     top: 15px; right: 20px;
@@ -298,6 +308,225 @@ th { background-color: #f8f9fa; }
 .checkbox-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .checkbox-item { display: flex; align-items: center; gap: 8px; font-size: 15px; cursor: pointer; }
 .checkbox-item input { width: 18px; height: 18px; cursor: pointer; }
+
+/* Calendário de Bloqueio de Datas Específicas */
+.bloqueios-calendario-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e0;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 8px;
+}
+
+.bloqueios-periodo-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.bloqueios-periodo-campos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.bloqueios-periodo-campos > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.bloqueios-periodo-campos label {
+    font-size: 12px;
+    font-weight: bold;
+    color: #4a5568;
+}
+
+.bloqueios-periodo-campos input[type="date"] {
+    padding: 6px 8px;
+    font-size: 13px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.bloqueios-periodo-acoes {
+    display: flex;
+    gap: 8px;
+}
+
+.btn-bloq-add, .btn-bloq-rem {
+    flex: 1;
+    padding: 7px 10px;
+    font-size: 13px;
+    font-weight: bold;
+    border-radius: 5px;
+    color: #fff;
+}
+
+.btn-bloq-add { background: #e53e3e; }
+.btn-bloq-add:hover { background: #c53030; }
+
+.btn-bloq-rem { background: #718096; }
+.btn-bloq-rem:hover { background: #4a5568; }
+
+.cal-bloq-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.cal-bloq-titulo-wrap {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+    justify-content: center;
+}
+
+.cal-bloq-titulo-wrap select {
+    padding: 6px 8px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #2d3748;
+    background: #fff;
+}
+
+.cal-bloq-nav {
+    background: #edf2f7;
+    color: #2d3748;
+    border: 1px solid #cbd5e0;
+    padding: 6px 11px;
+    font-size: 13px;
+    border-radius: 5px;
+}
+.cal-bloq-nav:hover { background: #e2e8f0; }
+
+.cal-bloq-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #4a5568;
+    margin-bottom: 5px;
+}
+
+.cal-bloq-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+}
+
+.cal-bloq-vazio {
+    height: 34px;
+}
+
+.cal-bloq-dia {
+    height: 34px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 600;
+    background: #fff;
+    color: #2d3748;
+    border: 1px solid #cbd5e0;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.cal-bloq-dia:hover {
+    background: #edf2f7;
+    border-color: var(--primary);
+}
+.cal-bloq-dia.hoje {
+    border: 2px solid var(--primary);
+}
+.cal-bloq-dia.bloqueado {
+    background: #e53e3e;
+    color: #fff;
+    border-color: #c53030;
+}
+.cal-bloq-dia.bloqueado:hover {
+    background: #c53030;
+}
+
+.bloq-resumo-box {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.bloq-resumo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #2d3748;
+}
+
+.btn-limpar-bloqueios {
+    background: transparent;
+    color: #c53030;
+    border: 1px solid #feb2b2;
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 4px;
+}
+.btn-limpar-bloqueios:hover {
+    background: #fff5f5;
+    color: #9b2c2c;
+}
+
+.bloq-lista-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-height: 95px;
+    overflow-y: auto;
+}
+
+.bloq-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #fed7d7;
+    color: #9b2c2c;
+    border: 1px solid #feb2b2;
+    border-radius: 4px;
+    padding: 3px 6px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.bloq-tag-data {
+    cursor: pointer;
+}
+.bloq-tag-data:hover {
+    text-decoration: underline;
+}
+
+.bloq-tag-remove {
+    background: transparent;
+    color: #9b2c2c;
+    border: none;
+    padding: 0 2px;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 1;
+}
+.bloq-tag-remove:hover {
+    background: transparent;
+    color: #742a2a;
+}
 
 /* Cadastro de Serviços */
 .lista-servicos { margin-top: 15px; list-style: none; padding: 0; }
